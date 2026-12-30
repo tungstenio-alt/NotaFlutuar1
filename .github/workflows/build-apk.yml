@@ -28,25 +28,23 @@ jobs:
           distribution: 'temurin'
           java-version: '17'
 
+      - name: Configurar Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.7'
+
       - name: Aceitar licencas Android SDK
         run: |
           yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null 2>&1 || true
 
       - name: Compilar APK Debug
         run: |
+          cd NotaFlutuar
           if [ -f "gradlew" ]; then
             chmod +x gradlew
             ./gradlew assembleDebug
           else
-            DIR=$(dirname "$(find . -maxdepth 3 -name 'gradlew' | head -n 1)")
-            if [ -z "$DIR" ] || [ "$DIR" = "." ]; then
-              echo "Erro: arquivo gradlew nao encontrado dentro do ZIP"
-              ls -la
-              exit 1
-            fi
-            cd "$DIR"
-            chmod +x gradlew
-            ./gradlew assembleDebug
+            gradle assembleDebug
           fi
 
       - name: Enviar APK como Artifact
