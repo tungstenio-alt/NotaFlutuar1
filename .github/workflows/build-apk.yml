@@ -1,54 +1,39 @@
-name: Build Nota Flutuar APK
+name: Build APK
 
 on:
   push:
-    branches: [ main ]
+    branches: [ "main" ]
   workflow_dispatch:
 
 jobs:
   build:
     runs-on: ubuntu-latest
-
     steps:
-      - name: Baixar repositorio
+      - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Descompactar projeto
+      - name: Unzip project
         run: |
-          if [ -f "NotaFlutuar-PublicDomain.zip" ]; then
-            unzip -o -q NotaFlutuar-PublicDomain.zip
-          else
-            echo "Erro: NotaFlutuar-PublicDomain.zip nao encontrado"
-            exit 1
-          fi
+          rm -rf NotaFlutuar
+          unzip -o NotaFlutuar-PublicDomain.zip
 
-      - name: Configurar Java 17
+      - name: Set up JDK 17
         uses: actions/setup-java@v4
         with:
-          distribution: 'temurin'
           java-version: '17'
+          distribution: 'temurin'
 
-      - name: Configurar Gradle
+      - name: Setup Gradle 8.9
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
 
-      - name: Aceitar licencas Android SDK
-        run: |
-          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null 2>&1 || true
+      - name: Build Debug APK
+        working-directory: NotaFlutuar
+        run: gradle assembleDebug --no-daemon
 
-      - name: Compilar APK Debug
-        run: |
-          cd NotaFlutuar
-          if [ -f "gradlew" ]; then
-            chmod +x gradlew
-            ./gradlew assembleDebug
-          else
-            gradle assembleDebug
-          fi
-
-      - name: Enviar APK como Artifact
+      - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
           name: NotaFlutuar-debug
-          path: "**/build/outputs/apk/debug/*.apk"
+          path: NotaFlutuar/app/build/outputs/apk/debug/app-debug.apk
