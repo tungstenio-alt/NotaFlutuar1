@@ -2,7 +2,7 @@ name: Build Nota Flutuar APK
 
 on:
   push:
-    branches: [ main, master ]
+    branches: [ main ]
   workflow_dispatch:
 
 jobs:
@@ -15,30 +15,42 @@ jobs:
 
       - name: Descompactar projeto
         run: |
-          unzip -o NotaFlutuar-PublicDomain.zip -d projeto_tmp
-          cp -r projeto_tmp/NotaFlutuar/* .
-          rm -rf projeto_tmp
+          if [ -f "NotaFlutuar-PublicDomain.zip" ]; then
+            unzip -o -q NotaFlutuar-PublicDomain.zip
+          else
+            echo "Erro: NotaFlutuar-PublicDomain.zip nao encontrado"
+            exit 1
+          fi
 
       - name: Configurar Java 17
         uses: actions/setup-java@v4
         with:
-          distribution: temurin
+          distribution: 'temurin'
           java-version: '17'
 
-      - name: Configurar Android SDK
-        uses: android-actions/setup-android@v3
+      - name: Aceitar licencas Android SDK
+        run: |
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null 2>&1 || true
 
-      - name: Configurar Gradle
-        uses: gradle/actions/setup-gradle@v4
-        with:
-          gradle-version: '8.10.2'
+      - name: Compilar APK Debug
+        run: |
+          if [ -f "gradlew" ]; then
+            chmod +x gradlew
+            ./gradlew assembleDebug
+          else
+            DIR=$(dirname "$(find . -maxdepth 3 -name 'gradlew' | head -n 1)")
+            if [ -z "$DIR" ] || [ "$DIR" = "." ]; then
+              echo "Erro: arquivo gradlew nao encontrado dentro do ZIP"
+              ls -la
+              exit 1
+            fi
+            cd "$DIR"
+            chmod +x gradlew
+            ./gradlew assembleDebug
+          fi
 
-      - name: Compilar APK
-        run: gradle assembleDebug --no-daemon
-
-      - name: Enviar APK
+      - name: Enviar APK como Artifact
         uses: actions/upload-artifact@v4
         with:
           name: NotaFlutuar-debug
-          path: app/build/outputs/apk/debug/app-debug.apk
-          retention-days: 30
+          path: "**/build/outputs/apk/debug/*.apk"
